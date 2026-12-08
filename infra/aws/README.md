@@ -49,3 +49,7 @@ ID `5193503` and repository ID `1451913986`, plus the exact branch and audience.
 The legacy name-only subject failed at runtime before any AWS build was started.
 `python3 tests/aws-oidc.py` pins this observed format. Do not weaken trust with
 wildcards or disable immutable subjects. See [GitHub OIDC reference](https://docs.github.com/en/actions/reference/security/oidc).
+
+Docker Hub returned HTTP429 from an AWS runner. The six base references now use
+Docker official images on ECR Public with byte-identical manifest digests; no
+versions changed. `python3 tests/base-images.py` guards this invariant.
