@@ -29,3 +29,5 @@ check(env['WEB_PORT'] == '0', 'Avoid fixed host port collisions')
 check(artifact.dig('with', 'path') == env['EVIDENCE_DIR'], 'Upload the actual evidence directory')
 check(steps[1..3].all? { |step| !step.key?('if') && !step.key?('continue-on-error') }, 'Fail closed on unsuccessful stages')
 puts 'Independent wiring probes passed'
+# Job-level env is evaluated before a runner exists.
+check(job.fetch('env').values.none? { |value| value.to_s.include?('runner.') }, 'Runner context is unavailable in job-level env')

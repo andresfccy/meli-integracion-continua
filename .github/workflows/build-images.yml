@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 25
     env:
       CI_PROJECT: meli-check-gh-${{ github.run_id }}-${{ github.run_attempt }}
-      EVIDENCE_DIR: ${{ runner.temp }}/ci-evidence
+      EVIDENCE_DIR: /tmp/meli-ci-evidence
       WEB_PORT: '0'
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +31,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ci-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/ci-evidence
+          path: /tmp/meli-ci-evidence
           if-no-files-found: warn
           retention-days: 30
