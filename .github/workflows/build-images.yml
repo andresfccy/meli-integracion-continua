@@ -1,4 +1,4 @@
-name: Build application images
+name: Build and test application containers
 on:
   push:
   pull_request:
@@ -8,7 +8,29 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI_PROJECT: meli-check-gh-${{ github.run_id }}-${{ github.run_attempt }}
+      EVIDENCE_DIR: /tmp/meli-ci-evidence
+      WEB_PORT: '0'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Build both application images
-        run: docker compose build api web
+        run: sh scripts/ci.sh build
+      - name: Run backend and frontend tests
+        run: sh scripts/ci.sh test
+      - name: Verify two-container communication
+        run: sh scripts/ci.sh smoke
+      - name: Clean up isolated containers
+        if: always()
+        run: sh scripts/ci.sh cleanup
+      - name: Retain build and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: /tmp/meli-ci-evidence
+          if-no-files-found: warn
+          retention-days: 30
