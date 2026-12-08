@@ -25,7 +25,7 @@ save('admission-trust', trust('lambda.amazonaws.com'))
 save('admission-policy', policy([
     allow(['dynamodb:UpdateItem'], arn('dynamodb', 'table/' + name + '-quota')),
     allow(['codebuild:StartBuild'], arn('codebuild', 'project/' + name))]))
-save('github-trust', policy([{'Effect':'Allow', 'Principal':{'Federated':f'arn:aws:iam::{account}:oidc-provider/token.actions.githubusercontent.com'}, 'Action':'sts:AssumeRoleWithWebIdentity', 'Condition':{'StringEquals':{'token.actions.githubusercontent.com:aud':'sts.amazonaws.com','token.actions.githubusercontent.com:sub':'repo:andresfccy/meli-integracion-continua:ref:refs/heads/feat/final-cloud-ci'}}}]))
+save('github-trust', policy([{'Effect':'Allow', 'Principal':{'Federated':f'arn:aws:iam::{account}:oidc-provider/token.actions.githubusercontent.com'}, 'Action':'sts:AssumeRoleWithWebIdentity', 'Condition':{'StringEquals':{'token.actions.githubusercontent.com:aud':'sts.amazonaws.com','token.actions.githubusercontent.com:sub':'repo:andresfccy@5193503/meli-integracion-continua@1451913986:ref:refs/heads/feat/final-cloud-ci'}}}]))
 save('github-policy', policy([
     allow(['lambda:InvokeFunction'], arn('lambda', 'function:' + name + '-admission')),
     allow(['codebuild:BatchGetBuilds','codebuild:StopBuild'], arn('codebuild','project/' + name)),

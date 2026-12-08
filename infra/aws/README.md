@@ -41,3 +41,11 @@ are not a cloud success claim.
 Sources: [CodeBuild pricing](https://aws.amazon.com/codebuild/pricing/),
 [IAM resource types](https://docs.aws.amazon.com/service-authorization/latest/reference/list_codebuild.html),
 [role profiles](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-role.html).
+
+## Immutable OIDC subject
+
+The repository API reports `use_immutable_subject: true`. Trust includes owner
+ID `5193503` and repository ID `1451913986`, plus the exact branch and audience.
+The legacy name-only subject failed at runtime before any AWS build was started.
+`python3 tests/aws-oidc.py` pins this observed format. Do not weaken trust with
+wildcards or disable immutable subjects. See [GitHub OIDC reference](https://docs.github.com/en/actions/reference/security/oidc).
