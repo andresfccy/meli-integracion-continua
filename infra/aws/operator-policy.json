@@ -37,7 +37,7 @@
         "logs:GetLogEvents",
         "logs:FilterLogEvents"
       ],
-      "Resource": "arn:aws:logs:us-east-1:657507210496:log-group:/aws/codeproject/poli-final-ci"
+      "Resource": "arn:aws:logs:us-east-1:657507210496:log-group:/aws/codebuild/poli-final-ci:*"
     }
   ]
 }
