@@ -1,0 +1,88 @@
+name: AWS CodeBuild and publish tested images
+on:
+  push:
+    branches: [feat/final-cloud-ci]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+  packages: write
+concurrency:
+  group: poli-codebuild
+  cancel-in-progress: false
+jobs:
+  aws-ci:
+    if: github.ref == 'refs/heads/feat/final-cloud-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      AWS_REGION: us-east-1
+      AWS_PAGER: ''
+      COMMIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::657507210496:role/PoliCiGitHub
+          aws-region: us-east-1
+          role-session-name: poli-${{ github.run_id }}
+      - name: Admit one bounded AWS build
+        env:
+          RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          jq -n --arg commit "$COMMIT_SHA" --arg run "$RUN" '{commit:$commit,run:$run}' > request.json
+          aws lambda invoke --function-name poli-final-ci-admission --cli-binary-format raw-in-base64-out --payload file://request.json admission.json > invocation.json
+          test "$(jq -r '.FunctionError // empty' invocation.json)" = ''
+          BUILD_ID=$(jq -er '.id | select(startswith("poli-final-ci:"))' admission.json)
+          echo "BUILD_ID=$BUILD_ID" >> "$GITHUB_ENV"
+      - name: Wait for independent AWS tests
+        run: |
+          for attempt in $(seq 1 120); do
+            aws codebuild batch-get-builds --ids "$BUILD_ID" > build.json
+            STATUS=$(jq -r '.builds[0].buildStatus' build.json)
+            case "$STATUS" in
+              SUCCEEDED) exit 0 ;;
+              IN_PROGRESS) sleep 10 ;;
+              *) cat build.json; exit 1 ;;
+            esac
+          done
+          exit 1
+      - name: Download exactly the tested AWS images
+        run: |
+          LOCATION=$(jq -er '.builds[0].artifacts.location' build.json)
+          case "$LOCATION" in arn:aws:s3:::poli-final-ci-657507210496/artifacts/*) ;; *) exit 1 ;; esac
+          URI="s3://${LOCATION#arn:aws:s3:::}"
+          aws s3 cp "$URI" evidence.zip
+          unzip -q evidence.zip -d evidence
+          test "$(cat evidence/commit.txt)" = "$COMMIT_SHA"
+          (cd evidence && sha256sum -c images.sha256)
+          docker load -i evidence/images.tar.gz
+          aws s3 rm "$URI"
+      - name: Publish CodeBuild-produced images to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for service in api web; do
+            TARGET="ghcr.io/andresfccy/meli-${service}:${COMMIT_SHA}"
+            docker tag "meli-ci-${service}:${COMMIT_SHA}" "$TARGET"
+            docker push "$TARGET"
+            docker buildx imagetools inspect "$TARGET" > "${service}-registry.txt"
+          done
+          docker logout ghcr.io
+      - name: Stop any unfinished AWS build
+        if: always() && env.BUILD_ID != ''
+        run: |
+          STATUS=$(aws codebuild batch-get-builds --ids "$BUILD_ID" --query 'builds[0].buildStatus' --output text)
+          if [ "$STATUS" = IN_PROGRESS ]; then aws codebuild stop-build --id "$BUILD_ID"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aws-ci-${{ github.run_id }}
+          path: |
+            build.json
+            admission.json
+            *-registry.txt
+            evidence/*.log
+            evidence/commit.txt
+            evidence/images.sha256
+          retention-days: 30
